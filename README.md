@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/banner/image-attribution-logger-readme-1280x320-dark.png">
+  <img src="brand/banner/image-attribution-logger-readme-1280x320.png" alt="Image Attribution Logger: Log an image's source and credit to your own Google Sheet in one click." width="100%">
+</picture>
+
 # Image Attribution Logger
 
 **Stop leaving images out of your articles because you forgot where you found them.**
@@ -305,3 +310,7 @@ That's it. The bookmark is now a tiny program that runs when you click it.
 ---
 
 Built with ❤️ for content creators who care about proper attribution
+
+---
+
+<sub>**AN OAT TOOL** from [Owen's Applied Thinking](https://owensappliedthinking.com/): *Where reasoning meets the real world.*</sub>
