@@ -310,3 +310,7 @@ That's it. The bookmark is now a tiny program that runs when you click it.
 ---
 
 Built with ❤️ for content creators who care about proper attribution
+
+---
+
+<sub>**AN OAT TOOL** from [Owen's Applied Thinking](https://owensappliedthinking.com/): *Where reasoning meets the real world.*</sub>
