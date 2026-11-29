@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Attribution Logger options</title>
+<style>
+  :root { --ink:#1E2226; --paper:#F4F1EA; --sage:#3F6B4A; --line:#cfc9bc; --bad:#B03A2E; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#F4F1EA; --paper:#1E2226; --sage:#A9CDB2; --line:#3a4046; --bad:#F2A097; } }
+  body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.5 system-ui,sans-serif; }
+  main { max-width:620px; margin:0 auto; padding:32px 16px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  p.lead { margin:0 0 24px; opacity:.8; }
+  label { display:block; font-weight:600; margin:18px 0 6px; }
+  input[type=text], input[type=password] { width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:transparent; color:inherit; font:inherit; }
+  .check { display:flex; gap:8px; align-items:flex-start; font-weight:400; }
+  .hint { font-size:13px; opacity:.75; margin-top:4px; }
+  button { margin-top:24px; padding:9px 18px; border:0; border-radius:6px; background:var(--sage); color:var(--paper); font:inherit; font-weight:600; cursor:pointer; }
+  #status { margin-left:12px; }
+  #status.bad { color:var(--bad); }
+  footer { margin-top:40px; font-size:13px; opacity:.7; }
+  a { color:var(--sage); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Image Attribution Logger</h1>
+  <p class="lead">Connect the extension to the Apps Script web app that writes to your Sheet. <a href="https://github.com/owencorpening/image-capture#setup-about-10-minutes" target="_blank" rel="noopener">Setup guide</a></p>
+
+  <label for="webAppUrl">Web app URL</label>
+  <input id="webAppUrl" type="text" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
+  <div class="hint">From Deploy → Manage deployments in your Apps Script project. It ends in /exec.</div>
+
+  <label for="token">Secret token</label>
+  <input id="token" type="password" autocomplete="off" spellcheck="false">
+  <div class="hint">The SECRET_TOKEN value from your script's Script Properties. Stored only in this browser.</div>
+
+  <label class="check"><input id="downloadImage" type="checkbox"> Download the image to Downloads, named like the Sheet row</label>
+  <label class="check"><input id="saveMeta" type="checkbox"> Also save a .meta.json provenance file next to it</label>
+  <label class="check"><input id="useTitleServer" type="checkbox"> Read the post title from a local title server (http://localhost:9876)</label>
+  <div class="hint">Only for the optional routing pipeline in the repo's docs. Chrome will ask to allow local access.</div>
+
+  <button id="save">Save</button><span id="status" role="status"></span>
+
+  <footer><strong>AN OAT TOOL</strong> from <a href="https://owensappliedthinking.com/" target="_blank" rel="noopener">Owen's Applied Thinking</a>: <em>Where reasoning meets the real world.</em></footer>
+</main>
+<script src="capture.js"></script>
+<script src="options.js"></script>
+</body>
+</html>
