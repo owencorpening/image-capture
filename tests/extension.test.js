@@ -98,7 +98,7 @@ describe('release packaging', () => {
   const script = path.join(__dirname, '..', 'scripts', 'package-extension.sh');
 
   test('refuses a tag that does not match the manifest version', () => {
-    expect(() => execFileSync(script, ['v0.0.0-nope'], { stdio: 'pipe' })).toThrow();
+    expect(() => execFileSync('sh', [script, 'v0.0.0-nope'], { stdio: 'pipe' })).toThrow();
   });
 
   test('release notes name the manifest version', () => {

@@ -26,7 +26,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - id: zip
-        run: echo "path=$(scripts/package-extension.sh "${{ github.ref_type == 'tag' && github.ref_name || '' }}")" >> "$GITHUB_OUTPUT"
+        run: |
+          sh scripts/package-extension.sh "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
+          version=$(node -p "require('./extension/manifest.json').version")
+          echo "path=dist/image-attribution-logger-$version.zip" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: extension-zip

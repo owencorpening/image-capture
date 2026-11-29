@@ -16,6 +16,10 @@ What it adds over the bookmarklet:
 3. The options page opens: paste the web app URL and your token, Save
 4. On an Unsplash or Pexels photo page, right-click the photo → **Log this image**
 
+## Store zip
+
+`npm run package:extension` writes `dist/image-attribution-logger-<version>.zip` (the version comes from `manifest.json`): the manifest, scripts, options page and `icons/`, ready to upload to the Chrome Web Store. `dist/` is gitignored.
+
 ## Permissions and why
 
 | Permission | Used for |
@@ -29,5 +33,4 @@ What it adds over the bookmarklet:
 
 ## Not done yet
 
-- Icons: Chrome shows a default icon. The 16/48/128 px flat tile needs adding from the brand kit's exports
-- Store packaging (a release workflow) and the store listing
+- A release workflow for store uploads, and the store listing

@@ -67,14 +67,19 @@ javascript:void((function () {
     photographer = 'UNKNOWN';
   }
 
+  // Each free stock site has its own license (none of them is CC0).
+  // Matched on the page's hostname so a URL that merely mentions a site
+  // doesn't count. Keep in sync with detectLicense() in lib.js.
+  var LICENSES = {
+    'unsplash.com': 'Unsplash License',
+    'pexels.com':   'Pexels License',
+    'pixabay.com':  'Pixabay Content License'
+  };
   var imageLicense = 'MANUAL CHECK REQUIRED';
-  if (
-    pageURL.includes('pexels.com') ||
-    pageURL.includes('pixabay.com') ||
-    pageURL.includes('unsplash.com')
-  ) {
-    imageLicense = 'CC0 Equivalent (No Attribution)';
-  }
+  var host = document.location.hostname.replace(/^www\./, '');
+  Object.keys(LICENSES).forEach(function (site) {
+    if (host === site || host.slice(-(site.length + 1)) === '.' + site) imageLicense = LICENSES[site];
+  });
 
   var imageSrc = getImageSrc();
   console.log('[OAT bookmarklet] image_src found:', imageSrc || '(none)');

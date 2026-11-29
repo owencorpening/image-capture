@@ -1,20 +1,19 @@
-#!/usr/bin/env bash
-# Zip extension/ into dist/image-attribution-logger-<version>.zip, ready to
-# upload to the Chrome Web Store. If a tag is given (vX.Y.Z), it must match
-# manifest.json's version.
-set -euo pipefail
+#!/bin/sh
+# Builds the Chrome Web Store upload zip for the extension in extension/.
+# Only the files Chrome needs go in; the extension's README stays out.
+# Optional argument: a release tag (vX.Y.Z), which must match the version.
+set -eu
 cd "$(dirname "$0")/.."
-
-VERSION=$(node -p "require('./extension/manifest.json').version")
-TAG="${1:-}"
-if [[ -n "$TAG" && "$TAG" != "v$VERSION" ]]; then
-  echo "❌ Tag $TAG doesn't match extension/manifest.json version $VERSION" >&2
+version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' extension/manifest.json)
+[ -n "$version" ] || { echo "Could not read version from extension/manifest.json" >&2; exit 1; }
+tag="${1:-}"
+if [ -n "$tag" ] && [ "$tag" != "v$version" ]; then
+  echo "Tag $tag doesn't match extension/manifest.json version $version" >&2
   exit 1
 fi
-
 mkdir -p dist
-OUT="dist/image-attribution-logger-$VERSION.zip"
-rm -f "$OUT"
-# Only what Chrome loads: no README, no tests, no dotfiles.
-(cd extension && zip -q -r -X "../$OUT" . -x 'README.md' -x '.*' -x '*/.*')
-echo "$OUT"
+out="$PWD/dist/image-attribution-logger-$version.zip"
+rm -f "$out"
+cd extension
+zip -q -r -X "$out" manifest.json background.js capture.js options.html options.js icons
+echo "Wrote dist/image-attribution-logger-$version.zip"
