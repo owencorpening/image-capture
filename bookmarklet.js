@@ -131,7 +131,7 @@ javascript:void((function () {
       });
   }
 
-  var webAppURL = 'https://script.google.com/macros/s/AKfycbzb7Mcw-H61ywmuA8WFnibkmK1jP2p-whQgGFtyiWuQtxaS0cDCIQV3Ruu7VbYhBm0/exec';
+  var webAppURL = 'YOUR_WEB_APP_URL_HERE';
 
   fetch('http://localhost:9876/')
     .then(function (r) { return r.text(); })
