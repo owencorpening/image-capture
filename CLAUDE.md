@@ -21,7 +21,9 @@ Two-part image pipeline for Owen's Substack content workflow:
 | `watch-images.py` | Watchdog daemon — installed to `~/.local/bin/watch-images` |
 | `image-title-server.py` | Serves `~/.image-watch-title` on port 9876 — installed to `~/.local/bin/image-title-server` |
 | `setimage.sh` | Updates `~/.image-watch-config` and `~/.image-watch-title` — aliased as `setimage` in shell |
-| `deploy.sh` | Minifies bookmarklet to clipboard, installs scripts, restarts services |
+| `build-bookmarklet.sh` | Injects `SECRET_TOKEN` and `WEB_APP_URL` from `.credentials` and prints the minified bookmarklet (`npm run build`) |
+| `deploy.sh` | Runs the build, copies it to the clipboard, installs scripts, restarts services |
+| `docs/personal-pipeline.md` | Owen's watcher / title server / ledger setup, kept out of the public README |
 | `image-watch.service` | systemd unit for watch-images |
 | `image-title-server.service` | systemd unit for title server |
 

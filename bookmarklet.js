@@ -79,7 +79,59 @@ javascript:void((function () {
   var imageSrc = getImageSrc();
   console.log('[OAT bookmarklet] image_src found:', imageSrc || '(none)');
 
-  var webAppURL = 'https://script.google.com/macros/s/AKfycbzb7Mcw-H61ywmuA8WFnibkmK1jP2p-whQgGFtyiWuQtxaS0cDCIQV3Ruu7VbYhBm0/exec';
+  // Unsplash serves images without an extension in the path but exposes fm= in query params.
+  function getExt(url) {
+    if (!url) return '.jpg';
+    var path = url.split('?')[0].split('#')[0];
+    var m = path.match(/\.(jpe?g|png|webp|gif)$/i);
+    if (m) return '.' + m[1].toLowerCase();
+    var fm = url.match(/[?&]fm=(jpe?g|png|webp|gif)/i);
+    if (fm) return '.' + fm[1].toLowerCase();
+    return '.jpg';
+  }
+
+  function saveBlob(blob, filename) {
+    var blobUrl = URL.createObjectURL(blob);
+    var a       = document.createElement('a');
+    a.href      = blobUrl;
+    a.download  = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 1000);
+  }
+
+  // Provenance sidecar: watch-images.py turns it into url.txt / license.txt /
+  // photographer.txt next to the routed image, then deletes it.
+  function downloadMeta() {
+    var meta = JSON.stringify({
+      name:         suggestedName,
+      url:          pageURL,
+      photographer: photographer,
+      license:      imageLicense,
+      imageSrc:     imageSrc || ''
+    }, null, 2);
+    saveBlob(new Blob([meta], { type: 'application/json' }), suggestedName + '.meta.json');
+  }
+
+  // Resolves to the saved filename, or '' when there is no image or the
+  // image host refuses a cross-origin fetch (CORS).
+  function downloadImage() {
+    if (!imageSrc) return Promise.resolve('');
+    var filename = suggestedName + getExt(imageSrc);
+    return fetch(imageSrc)
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.blob();
+      })
+      .then(function (blob) { saveBlob(blob, filename); return filename; })
+      .catch(function (err) {
+        console.warn('[OAT bookmarklet] image download failed:', err);
+        return '';
+      });
+  }
+
+  var webAppURL = 'YOUR_WEB_APP_URL_HERE';
 
   fetch('http://localhost:9876/')
     .then(function (r) { return r.text(); })
@@ -97,8 +149,20 @@ javascript:void((function () {
       return fetch(finalURL, { method: 'GET', mode: 'no-cors' });
     })
     .then(function () {
+      downloadMeta();
+      return downloadImage();
+    })
+    .then(function (savedAs) {
+      var imageLine = savedAs
+        ? 'Image downloaded as: ' + savedAs + ' ✓'
+        : (imageSrc
+            ? '⚠️ Image download failed (CORS) — save it manually as ' + suggestedName + getExt(imageSrc)
+            : '⚠️ No image found on page — save it manually.');
       alert(
         '✅ Logged!\n\n' +
+        'Sheet row sent ✓\n' +
+        'Meta file downloaded ✓\n' +
+        imageLine + '\n\n' +
         'Name: '         + suggestedName + '\n' +
         'Photographer: ' + (photographer === 'UNKNOWN' ? 'UNKNOWN (check sheet)' : photographer) + '\n' +
         'Source: '       + pageURL
