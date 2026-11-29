@@ -127,15 +127,17 @@ describe('bookmarklet build', () => {
   // repo (#2). deploy.sh injects the real token from the gitignored
   // .credentials file at build time.
   const TEST_TOKEN = 'test-token-not-a-secret';
+  const TEST_URL = 'https://script.google.com/macros/s/TEST_DEPLOYMENT_ID/exec';
   let bookmarklet;
 
   beforeAll(() => {
-    // Mirrors deploy.sh's minify pipeline. Keep the two in sync.
+    // Mirrors build-bookmarklet.sh's minify pipeline. Keep the two in sync.
     bookmarklet = execSync(
       "sed '1,3d' bookmarklet.js" +
       " | sed '1s/^javascript:void(//'" +
       " | sed '$s/);$//'" +
       ` | sed "s/YOUR_SECRET_TOKEN_HERE/${TEST_TOKEN}/"` +
+      ` | sed "s|YOUR_WEB_APP_URL_HERE|${TEST_URL}|"` +
       " | npx terser --compress --mangle --format quote_style=1 2>/dev/null | sed 's/;$//'"
     ).toString().trim();
     bookmarklet = `javascript:void(${bookmarklet})`;
@@ -161,6 +163,18 @@ describe('bookmarklet build', () => {
 
   test('contains postTitle parameter', () => {
     expect(bookmarklet).toContain('postTitle');
+  });
+
+  test('downloads the image and its .meta.json sidecar', () => {
+    expect(bookmarklet).toContain('.meta.json');
+    expect(bookmarklet).toContain('createObjectURL');
+    expect(bookmarklet).toContain('download');
+  });
+
+  test('source carries a placeholder, not a real web app URL', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'bookmarklet.js'), 'utf8');
+    expect(src).toContain('YOUR_WEB_APP_URL_HERE');
+    expect(src).not.toMatch(/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec/);
   });
 
   test('contains Apps Script URL', () => {
