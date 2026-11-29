@@ -77,8 +77,8 @@ function scrapePage(clickedSrc) {
   // A right-clicked image that links to its own photo page (a search or
   // collection grid) describes that photo, not the page around it: its alt
   // text is the name, the link is the source, and the credit is the author
-  // link inside the same card. If the card names no one, say so rather than
-  // borrow the first credit on the page, which belongs to another photo.
+  // link inside the same card. Never borrow the first credit on the page,
+  // which belongs to another photo.
   function gridCard(src) {
     if (!src) return null;
     var img = Array.from(document.images).filter(function (i) {
@@ -103,9 +103,31 @@ function scrapePage(clickedSrc) {
     }
     return { title: (img.alt || '').trim() || document.title, url: link.href, photographer: credit, imageSrc: src };
   }
-  return gridCard(clickedSrc) || {
+  // Some grids (Unsplash's search results) show the credit only in an
+  // overlay, so the card can hold no name. The photo's own page says who took
+  // it and is on the same site, so read the credit there. Any failure leaves
+  // the credit empty; the web app can still look it up from the photo link.
+  function creditFromPhotoPage(href) {
+    if (new URL(href, location.href).origin !== location.origin || typeof fetch !== 'function') {
+      return Promise.resolve('');
+    }
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 5000) : 0;
+    return fetch(href, ctl ? { signal: ctl.signal } : {})
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (html) {
+        return html ? findPhotographer(new DOMParser().parseFromString(html, 'text/html')) : '';
+      })
+      .catch(function () { return ''; })
+      .then(function (name) { clearTimeout(timer); return name; });
+  }
+  var card = gridCard(clickedSrc);
+  if (card && !card.photographer) {
+    return creditFromPhotoPage(card.url).then(function (name) { card.photographer = name; return card; });
+  }
+  return Promise.resolve(card || {
     title: document.title, url: location.href, photographer: findPhotographer(document), imageSrc: bestImage()
-  };
+  });
 }
 
 // Runs inside the page: a small toast in the corner, gone after 6 s.
