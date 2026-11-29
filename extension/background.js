@@ -1,0 +1,139 @@
+/* global IAL, importScripts */
+importScripts('capture.js');
+
+var DEFAULTS = {
+  webAppUrl: '',
+  token: '',
+  downloadImage: true,
+  saveMeta: false,
+  useTitleServer: false
+};
+
+chrome.runtime.onInstalled.addListener(function (details) {
+  chrome.contextMenus.create({ id: 'log-image', title: 'Log this image', contexts: ['image'] });
+  chrome.contextMenus.create({ id: 'log-page', title: "Log this page's image", contexts: ['page'] });
+  if (details.reason === 'install') chrome.runtime.openOptionsPage();
+});
+
+chrome.contextMenus.onClicked.addListener(function (info, tab) {
+  capture(tab, info.menuItemId === 'log-image' ? info.srcUrl : '');
+});
+
+chrome.action.onClicked.addListener(function (tab) { capture(tab, ''); });
+
+// Runs inside the page. Must stay self-contained: it is serialized by
+// chrome.scripting, so it can't use anything from this file.
+function scrapePage() {
+  function bestImage() {
+    var DIRECT_RE = /\.(jpe?g|png|webp|gif)(\?|$)/i;
+    var imgs = Array.from(document.querySelectorAll('img'));
+    var cdnSrc = '', bestArea = 0;
+    imgs.forEach(function (img) {
+      [img.getAttribute('data-src'), img.currentSrc || img.src,
+       (img.getAttribute('srcset') || '').split(',')[0].trim().split(' ')[0]].forEach(function (s) {
+        if (!s) return;
+        if (s.indexOf('images.unsplash.com') !== -1 || s.indexOf('images.pexels.com') !== -1) {
+          var area = (img.naturalWidth || img.width || 0) * (img.naturalHeight || img.height || 0);
+          if (area > bestArea) { bestArea = area; cdnSrc = s; }
+        }
+      });
+    });
+    if (cdnSrc) return cdnSrc;
+    var og = document.querySelector('meta[property="og:image"]');
+    if (og && og.getAttribute('content')) return og.getAttribute('content');
+    var best = '', area = 0;
+    imgs.forEach(function (img) {
+      if (!DIRECT_RE.test(img.src)) return;
+      var a = (img.naturalWidth || img.width || 0) * (img.naturalHeight || img.height || 0);
+      if (a > area) { area = a; best = img.src; }
+    });
+    return best;
+  }
+  var photographer = '';
+  var el = document.querySelector('a[rel="author"], a[itemprop="author"] span, [data-testid*="photographer"], a[href^="/@"]');
+  if (el) photographer = el.innerText.trim();
+  if (!photographer) {
+    var by = document.querySelector('[class*="photographer"],[class*="author"]');
+    if (by && by.innerText.indexOf('by') !== -1) photographer = by.innerText.replace(/.*by\s/i, '').trim();
+  }
+  return { title: document.title, url: location.href, photographer: photographer, imageSrc: bestImage() };
+}
+
+// Runs inside the page: a small toast in the corner, gone after 6 s.
+function showToast(lines, ok) {
+  var id = 'ial-toast';
+  var old = document.getElementById(id);
+  if (old) old.remove();
+  var box = document.createElement('div');
+  box.id = id;
+  box.setAttribute('role', 'status');
+  box.style.cssText = 'position:fixed;z-index:2147483647;right:16px;bottom:16px;max-width:360px;' +
+    'padding:12px 14px;border-radius:8px;font:14px/1.4 system-ui,sans-serif;white-space:pre-line;' +
+    'box-shadow:0 4px 16px rgba(0,0,0,.25);color:#F4F1EA;background:' + (ok ? '#2D4E36' : '#7A2E2E');
+  box.textContent = lines.join('\n');
+  document.documentElement.appendChild(box);
+  setTimeout(function () { box.remove(); }, 6000);
+}
+
+function notify(tabId, lines, ok) {
+  chrome.action.setBadgeBackgroundColor({ color: ok ? '#3F6B4A' : '#B03A2E', tabId: tabId });
+  chrome.action.setBadgeText({ text: ok ? '✓' : '!', tabId: tabId });
+  chrome.action.setTitle({ title: lines.join('\n'), tabId: tabId });
+  chrome.scripting.executeScript({ target: { tabId: tabId }, func: showToast, args: [lines, ok] })
+    .catch(function () { /* chrome:// or store pages: the badge and its tooltip still say it */ });
+}
+
+function getTitle(settings) {
+  if (!settings.useTitleServer) return Promise.resolve('');
+  return fetch('http://localhost:9876/').then(function (r) { return r.text(); }).catch(function () { return ''; });
+}
+
+function capture(tab, clickedSrc) {
+  chrome.storage.local.get(DEFAULTS).then(function (settings) {
+    if (!IAL.isWebAppUrl(settings.webAppUrl) || !settings.token) {
+      chrome.runtime.openOptionsPage();
+      return;
+    }
+    chrome.scripting.executeScript({ target: { tabId: tab.id }, func: scrapePage })
+      .then(function (results) {
+        var page = (results && results[0] && results[0].result) || { title: tab.title, url: tab.url };
+        return getTitle(settings).then(function (postTitle) {
+          return IAL.buildCapture(page, clickedSrc, postTitle);
+        });
+      })
+      .then(function (cap) {
+        var logged = fetch(IAL.buildRequestUrl(settings.webAppUrl, settings.token, cap))
+          .then(function (r) { return r.text().then(function (t) { return IAL.parseResult(r.status, t); }); })
+          .catch(function (err) { return { ok: false, message: 'Could not reach your web app (' + err.message + ').' }; });
+        return logged.then(function (result) { return saveFiles(settings, cap).then(function (saved) {
+          var lines = [(result.ok ? '✓ ' : '✗ ') + result.message, 'Name: ' + cap.name,
+            'Photographer: ' + cap.photographer, 'License: ' + cap.license].concat(saved);
+          notify(tab.id, lines, result.ok);
+        }); });
+      })
+      .catch(function (err) {
+        notify(tab.id, ['✗ This page can’t be read (' + err.message + ').'], false);
+      });
+  });
+}
+
+function saveFiles(settings, cap) {
+  var notes = [];
+  var jobs = [];
+  if (settings.saveMeta) {
+    var data = 'data:application/json;base64,' + btoa(unescape(encodeURIComponent(IAL.metaJson(cap))));
+    jobs.push(chrome.downloads.download({ url: data, filename: cap.name + '.meta.json', conflictAction: 'uniquify' })
+      .then(function () { notes.push('Saved ' + cap.name + '.meta.json'); })
+      .catch(function () { notes.push('Couldn’t save the .meta.json'); }));
+  }
+  if (settings.downloadImage) {
+    if (!cap.imageSrc) {
+      notes.push('No image found to download');
+    } else {
+      jobs.push(chrome.downloads.download({ url: cap.imageSrc, filename: cap.filename, conflictAction: 'uniquify' })
+        .then(function () { notes.push('Downloading ' + cap.filename); })
+        .catch(function (e) { notes.push('Image download failed: ' + e.message); }));
+    }
+  }
+  return Promise.all(jobs).then(function () { return notes; });
+}
