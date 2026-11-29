@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Image watch script — monitors ~/Downloads/ and routes camelCase image files
-to ~/dev/images/[SECTION]/[imageName]/ based on ~/.image-watch-config.
+to ~/dev/oat-assets/[SECTION]/[imageName]/ based on ~/.image-watch-config.
 
 Config format:
   SECTION=water-series/part-09

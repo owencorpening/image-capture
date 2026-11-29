@@ -163,6 +163,12 @@ describe('bookmarklet build', () => {
     expect(bookmarklet).toContain('postTitle');
   });
 
+  test('downloads the image and its .meta.json sidecar', () => {
+    expect(bookmarklet).toContain('.meta.json');
+    expect(bookmarklet).toContain('createObjectURL');
+    expect(bookmarklet).toContain('download');
+  });
+
   test('contains Apps Script URL', () => {
     expect(bookmarklet).toContain('script.google.com/macros/s/');
   });
