@@ -49,23 +49,33 @@ javascript:void((function () {
   var pageTitle     = document.title || 'newImage';
   var suggestedName = toCamelCase(pageTitle);
   var pageURL       = document.location.href;
-  var photographer  = '';
-
-  var authorElement = document.querySelector(
-    'a[rel="author"], a[itemprop="author"] span, [data-testid*="photographer"], a[href^="/@"]'
-  );
-  if (authorElement) {
-    photographer = authorElement.innerText.trim();
-  }
-  if (!photographer) {
-    var photoBy = document.querySelector('[class*="photographer"],[class*="author"]');
-    if (photoBy && photoBy.innerText.includes('by')) {
-      photographer = photoBy.innerText.replace(/.*by\s/i, '').trim();
+  // Photographer: the page's own meta tags first (Unsplash puts "Photo by
+  // NAME on Unsplash" in og:title and "... by NAME (@handle)" in the
+  // description), then the first author-like link that has text. A single
+  // querySelector stopped at the first match even when it had no text, such
+  // as a link that holds only an avatar image.
+  function findPhotographer(doc) {
+    function meta(n) {
+      var m = doc.querySelector('meta[property="' + n + '"],meta[name="' + n + '"]');
+      return m ? (m.getAttribute('content') || '').trim() : '';
     }
+    var hit = meta('og:title').match(/^Photo by (.+?) on \S+/i) ||
+              meta('twitter:title').match(/^Photo by (.+?) on \S+/i) ||
+              (meta('og:description') || meta('description')).match(/.*\bby (.+?) \(@[^)]+\)\s*$/);
+    if (hit) return hit[1].trim();
+    var els = doc.querySelectorAll(
+      'a[rel="author"], a[itemprop="author"] span, [data-testid*="photographer"], a[href^="/@"], a[href*="unsplash.com/@"]'
+    );
+    for (var i = 0; i < els.length; i++) {
+      var t = (els[i].innerText || els[i].textContent || '').trim().split('\n')[0].trim();
+      if (t) return t;
+    }
+    var by = doc.querySelector('[class*="photographer"],[class*="author"]');
+    var byText = by ? (by.innerText || by.textContent || '') : '';
+    return /\bby\s/i.test(byText) ? byText.replace(/.*\bby\s/i, '').trim() : '';
   }
-  if (!photographer) {
-    photographer = 'UNKNOWN';
-  }
+
+  var photographer  = findPhotographer(document) || 'UNKNOWN';
 
   // Each free stock site has its own license (none of them is CC0).
   // Matched on the page's hostname so a URL that merely mentions a site
