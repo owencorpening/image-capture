@@ -12,8 +12,8 @@
     "url": "git+https://github.com/owencorpening/image-capture.git"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Owen Corpening",
+  "license": "MIT",
   "type": "commonjs",
   "bugs": {
     "url": "https://github.com/owencorpening/image-capture/issues"
