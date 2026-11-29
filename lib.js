@@ -41,13 +41,21 @@ function buildAttributionString(name, photographer, url, license) {
   return `Image: ${clean}, by ${photographer}, Source: ${domain}. License: ${license}.`;
 }
 
+// Each free stock site has its own license; none of them is CC0.
+//   Unsplash: https://unsplash.com/license
+//   Pexels:   https://help.pexels.com/hc/en-us/articles/360042295174
+//   Pixabay:  https://pixabay.com/service/license/
+const LICENSES = {
+  'unsplash.com': 'Unsplash License',
+  'pexels.com':   'Pexels License',
+  'pixabay.com':  'Pixabay Content License',
+};
+
 function detectLicense(url) {
-  if (
-    url.includes('pexels.com') ||
-    url.includes('pixabay.com') ||
-    url.includes('unsplash.com')
-  ) {
-    return 'CC0 Equivalent (No Attribution)';
+  const m = String(url || '').match(/^(?:https?:\/\/)?([^\/?#:]+)/i);
+  const host = m ? m[1].toLowerCase().replace(/^www\./, '') : '';
+  for (const site of Object.keys(LICENSES)) {
+    if (host === site || host.endsWith('.' + site)) return LICENSES[site];
   }
   return 'MANUAL CHECK REQUIRED';
 }

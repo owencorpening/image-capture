@@ -86,10 +86,10 @@ describe('buildAttributionString', () => {
       'blueOceanWave',
       'Jane Smith',
       'https://www.pexels.com/photo/blue-ocean-wave-1234567',
-      'CC0 Equivalent (No Attribution)'
+      'Pexels License'
     );
     expect(result).toBe(
-      'Image: Blue Ocean Wave, by Jane Smith, Source: pexels.com. License: CC0 Equivalent (No Attribution).'
+      'Image: Blue Ocean Wave, by Jane Smith, Source: pexels.com. License: Pexels License.'
     );
   });
   test('handles UNKNOWN photographer', () => {
@@ -106,14 +106,25 @@ describe('buildAttributionString', () => {
 
 // --- detectLicense ---
 describe('detectLicense', () => {
-  test('Unsplash returns CC0', () => {
-    expect(detectLicense('https://unsplash.com/photos/abc')).toBe('CC0 Equivalent (No Attribution)');
+  test('Unsplash gets the Unsplash License', () => {
+    expect(detectLicense('https://unsplash.com/photos/abc')).toBe('Unsplash License');
   });
-  test('Pexels returns CC0', () => {
-    expect(detectLicense('https://www.pexels.com/photo/abc-123')).toBe('CC0 Equivalent (No Attribution)');
+  test('Pexels gets the Pexels License', () => {
+    expect(detectLicense('https://www.pexels.com/photo/abc-123')).toBe('Pexels License');
   });
-  test('Pixabay returns CC0', () => {
-    expect(detectLicense('https://pixabay.com/images/abc')).toBe('CC0 Equivalent (No Attribution)');
+  test('Pixabay gets the Pixabay Content License', () => {
+    expect(detectLicense('https://pixabay.com/images/abc')).toBe('Pixabay Content License');
+  });
+  test('a subdomain of a known site still matches', () => {
+    expect(detectLicense('https://images.unsplash.com/photo-1?fm=jpg')).toBe('Unsplash License');
+  });
+  test('a URL that only mentions a site is not that site', () => {
+    expect(detectLicense('https://example.com/?ref=unsplash.com')).toBe('MANUAL CHECK REQUIRED');
+    expect(detectLicense('https://notunsplash.com/photos/abc')).toBe('MANUAL CHECK REQUIRED');
+  });
+  test('nothing is labelled CC0', () => {
+    ['https://unsplash.com/x', 'https://pexels.com/x', 'https://pixabay.com/x']
+      .forEach(u => expect(detectLicense(u)).not.toMatch(/CC0/));
   });
   test('unknown site returns manual check', () => {
     expect(detectLicense('https://somerandomblog.com/image.jpg')).toBe('MANUAL CHECK REQUIRED');
@@ -161,6 +172,11 @@ describe('bookmarklet build', () => {
 
   test('contains postTitle parameter', () => {
     expect(bookmarklet).toContain('postTitle');
+  });
+
+  test('uses per-site license names, not CC0', () => {
+    expect(bookmarklet).toContain('Unsplash License');
+    expect(bookmarklet).not.toContain('CC0');
   });
 
   test('contains Apps Script URL', () => {
