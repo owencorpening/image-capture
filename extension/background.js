@@ -23,7 +23,7 @@ chrome.action.onClicked.addListener(function (tab) { capture(tab, ''); });
 
 // Runs inside the page. Must stay self-contained: it is serialized by
 // chrome.scripting, so it can't use anything from this file.
-function scrapePage() {
+function scrapePage(clickedSrc) {
   function bestImage() {
     var DIRECT_RE = /\.(jpe?g|png|webp|gif)(\?|$)/i;
     var imgs = Array.from(document.querySelectorAll('img'));
@@ -74,8 +74,38 @@ function scrapePage() {
     var byText = by ? (by.innerText || by.textContent || '') : '';
     return /\bby\s/i.test(byText) ? byText.replace(/.*\bby\s/i, '').trim() : '';
   }
-  var photographer = findPhotographer(document);
-  return { title: document.title, url: location.href, photographer: photographer, imageSrc: bestImage() };
+  // A right-clicked image that links to its own photo page (a search or
+  // collection grid) describes that photo, not the page around it: its alt
+  // text is the name, the link is the source, and the credit is the author
+  // link inside the same card. If the card names no one, say so rather than
+  // borrow the first credit on the page, which belongs to another photo.
+  function gridCard(src) {
+    if (!src) return null;
+    var img = Array.from(document.images).filter(function (i) {
+      return i.currentSrc === src || i.src === src;
+    })[0];
+    var link = img && img.closest('a[href*="/photos/"], a[href*="/photo/"]');
+    if (!link || link.href.split(/[?#]/)[0] === location.href.split(/[?#]/)[0]) return null;
+    var photoLinks = function (el) {
+      var seen = {};
+      el.querySelectorAll('a[href*="/photos/"], a[href*="/photo/"]').forEach(function (a) {
+        seen[a.href.split(/[?#]/)[0]] = true;
+      });
+      return Object.keys(seen).length;
+    };
+    var credit = '';
+    for (var el = link.parentElement; el && el !== document.body && photoLinks(el) <= 1; el = el.parentElement) {
+      var authors = el.querySelectorAll('a[href*="/@"], a[rel="author"], [data-testid*="photographer"]');
+      for (var i = 0; i < authors.length && !credit; i++) {
+        credit = (authors[i].innerText || authors[i].textContent || '').trim().split('\n')[0].trim();
+      }
+      if (credit) break;
+    }
+    return { title: (img.alt || '').trim() || document.title, url: link.href, photographer: credit, imageSrc: src };
+  }
+  return gridCard(clickedSrc) || {
+    title: document.title, url: location.href, photographer: findPhotographer(document), imageSrc: bestImage()
+  };
 }
 
 // Runs inside the page: a small toast in the corner, gone after 6 s.
@@ -113,7 +143,7 @@ function capture(tab, clickedSrc) {
       chrome.runtime.openOptionsPage();
       return;
     }
-    chrome.scripting.executeScript({ target: { tabId: tab.id }, func: scrapePage })
+    chrome.scripting.executeScript({ target: { tabId: tab.id }, func: scrapePage, args: [clickedSrc || ''] })
       .then(function (results) {
         var page = (results && results[0] && results[0].result) || { title: tab.title, url: tab.url };
         return getTitle(settings).then(function (postTitle) {
@@ -124,7 +154,9 @@ function capture(tab, clickedSrc) {
         var logged = fetch(IAL.buildRequestUrl(settings.webAppUrl, settings.token, cap))
           .then(function (r) { return r.text().then(function (t) { return IAL.parseResult(r.status, t); }); })
           .catch(function (err) { return { ok: false, message: 'Could not reach your web app (' + err.message + ').' }; });
-        return logged.then(function (result) { return saveFiles(settings, cap).then(function (saved) {
+        // Files only follow a logged row: a download with no Sheet row is an
+        // image whose credit nobody recorded.
+        return logged.then(function (result) { return (result.ok ? saveFiles(settings, cap) : Promise.resolve(['Nothing downloaded'])).then(function (saved) {
           var lines = [(result.ok ? '✓ ' : '✗ ') + result.message, 'Name: ' + cap.name,
             'Photographer: ' + cap.photographer, 'License: ' + cap.license].concat(saved);
           notify(tab.id, lines, result.ok);
