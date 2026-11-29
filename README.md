@@ -5,36 +5,48 @@
 
 # Image Attribution Logger
 
+[![license](https://img.shields.io/github/license/owencorpening/image-capture)](LICENSE) [![release](https://img.shields.io/github/v/release/owencorpening/image-capture)](https://github.com/owencorpening/image-capture/releases/latest)
+
 **Stop leaving images out of your articles because you forgot where you found them.**
 
-One click on an image page logs where the image came from to your own Google Sheet, and saves the image with a matching name.
+A free Chrome extension: right-click an image to log where it came from, who took it and its license to your own Google Sheet, and save the image with a matching name.
 
-- **One click**, about two seconds per image
+- **One click**, about two seconds per image, on single photo pages and on search grids
 - **Free to run**: the endpoint is a Google Apps Script web app in your own Google account
 - **Private**: rows go only to your Sheet; nothing passes through anyone else's server
+- **Honest result**: a rejected token or an unreachable web app shows as an error, and nothing downloads
 - **Photographer lookup** through the Unsplash and Pexels APIs; other sites fall back to what the page shows
 
 Built for Substack writers, bloggers and other writers who want proper credit lines without manual tracking.
 
+**[Download the latest release](https://github.com/owencorpening/image-capture/releases/latest)** (Chrome Web Store listing coming)
+
+- Support and questions: [GitHub issues](https://github.com/owencorpening/image-capture/issues)
+- Privacy policy: [PRIVACY.md](PRIVACY.md)
+
+**Privacy in one line:** it reads only the page you click on and sends that only to your own web app and your own Downloads folder.
+
 ## How it works
 
 ```text
-[Bookmarklet, clicked on an image page]
-       ↓ reads the page title, URL, photographer and best image URL
+[Extension: right-click an image → Log this image]
+       ↓ reads the photo's title, link, photographer and image URL
 [Your Apps Script web app]  (checks your secret token)
        ↓ looks up the photographer (Unsplash / Pexels APIs)
 [Your Google Sheet]  (one attribution row)
 
-[Bookmarklet, after the request]
-       ↓ saves two files to Downloads
-camelCaseName.ext + camelCaseName.meta.json
+[Extension, once the row is logged]
+       ↓ saves to Downloads
+camelCaseName.ext (+ camelCaseName.meta.json if you turn it on)
 ```
 
-1. **Bookmarklet** scrapes the page title, URL, photographer, and the best image URL from the page DOM (an Unsplash/Pexels CDN `<img>` first, then `og:image`, then the largest direct-URL `<img>`)
+1. **The extension** reads the clicked photo: on a search grid, that photo's own name, link and credit; on a photo page, the page's title, URL, photographer and best image
 2. **GET request** sends that metadata, with your secret token, to your web app URL
 3. **Apps Script** verifies the token (and rejects everything if none is set), fetches the photographer from the Unsplash or Pexels API when it can, builds the credit line and appends a row to your Sheet
-4. **Downloads**: after the sheet request fires, the bookmarklet saves `camelCaseName.meta.json` (name, source URL, photographer, license, image URL), then fetches that image as a blob and saves it as `camelCaseName.ext` (extension from the image URL or its `fm=` parameter; defaults to `.jpg`)
-5. **Alert** reports the result. The sheet request is sent `no-cors`, so the bookmarklet can't see Apps Script's reply: "Sheet row sent" means the request went out, not that the token was accepted. Check the Sheet if in doubt.
+4. **Downloads**: only after the web app accepts the row, Chrome saves the image as `camelCaseName.ext` and, if you turn it on, a `camelCaseName.meta.json` (name, source URL, photographer, license, image URL)
+5. **A toast** on the page shows the result, the name, photographer and license, and what was saved
+
+Prefer a bookmark to an extension? The [bookmarklet](#bookmarklet-no-extension) does the same job with fewer comforts.
 
 ## Setup (about 10 minutes)
 
@@ -65,7 +77,27 @@ The two API keys are optional; without them the photographer comes only from the
 
 After changing Code.gs later: **Deploy → Manage deployments**, pencil icon, **Version: New version**, **Deploy**. The URL stays the same.
 
-### 4. Build the bookmarklet
+### 4. Install the extension
+
+1. Download `image-attribution-logger-<version>.zip` from the [latest release](https://github.com/owencorpening/image-capture/releases/latest) and unzip it
+2. In Chrome, open `chrome://extensions` and turn on **Developer mode**
+3. **Load unpacked** → pick the unzipped folder
+4. The options page opens: paste your **Web App URL** and your **secret token** (the bare token; a pasted `SECRET_TOKEN=…` line works too), then **Save**
+
+Once it's on the Chrome Web Store, installing from there replaces steps 1–3.
+
+## Using it
+
+1. Open an image page or a search grid (Unsplash, Pexels, Pixabay or any page with an image)
+2. Right-click the photo → **Log this image**, or click the toolbar button to log the page's main image
+3. A toast in the corner says whether the row was logged, with the name, photographer and license
+4. The image lands in your Downloads folder as `camelCaseName.ext`; turn on the `.meta.json` file in the options if you want it
+
+## Bookmarklet (no extension)
+
+The original version: a bookmark that does the same capture. It can't read the web app's reply (the request is sent `no-cors`), so "Sheet row sent" means the request went out, not that the token was accepted; check the Sheet if in doubt. Do Setup steps 1–3 first.
+
+### Build it
 
 Put your token and URL in a file named `.credentials` in this folder (it is gitignored, so they never get committed):
 
@@ -83,16 +115,16 @@ npm run build
 
 It prints the finished bookmarklet. `bookmarklet.js` is the readable source; it only carries the placeholders `YOUR_SECRET_TOKEN_HERE` and `YOUR_WEB_APP_URL_HERE`.
 
-### 5. Install it in Chrome
+### Install it in Chrome
 
 1. Right-click the bookmarks bar → **Add page**
 2. **Name:** `📸 Log Image`
-3. **URL:** delete what's there and paste the bookmarklet from step 4
+3. **URL:** delete what's there and paste the bookmarklet you just built
 4. **Save**
 
 Built and tested in Chrome. Other browsers should work but haven't been tried.
 
-## Using it
+### Use it
 
 1. Open an image page (Unsplash, Pexels, Pixabay or any page with an image)
 2. Click **📸 Log Image**
@@ -109,21 +141,21 @@ Columns in order, starting at A, on the tab named `Sheet1`.
 | Col | Header | Filled by | Notes |
 |-----|--------|-----------|-------|
 | A | Timestamp | Apps Script | Time of capture |
-| B | Name | Bookmarklet | Page title in camelCase, also the downloaded filename |
-| C | Source URL | Bookmarklet | The page you were on |
+| B | Name | Extension | Page title in camelCase, also the downloaded filename |
+| C | Source URL | Extension | The page you were on |
 | D | Photographer | API or page | `UNKNOWN` when neither gives a name |
-| E | License | Bookmarklet | Label for the site's license, or `MANUAL CHECK REQUIRED` |
+| E | License | Extension | Label for the site's license, or `MANUAL CHECK REQUIRED` |
 | F | Post title | Optional title server | Empty unless you run the [title server](docs/personal-pipeline.md) |
 | G | Attribution | Apps Script | Ready-to-paste credit line |
 | H | status | Apps Script | `staged` at capture |
 | I–K | placed_in, placed_date, target | Optional ledger | Empty unless you run the [routing pipeline](docs/personal-pipeline.md) |
-| L | image_src | Bookmarklet | Direct image URL, handy for thumbnails |
+| L | image_src | Extension | Direct image URL, handy for thumbnails |
 
 ## Security reminders
 
 - Never commit a real token, API key or web app URL; `.credentials` is gitignored for that reason
 - Script Properties stay private to your Apps Script project
-- If your token leaks, set a new `SECRET_TOKEN` in Script Properties, update `.credentials` and rebuild the bookmarklet
+- If your token leaks, set a new `SECRET_TOKEN` in Script Properties, paste it into the extension's options, and update `.credentials` and rebuild the bookmarklet if you use it
 - Keep the Sheet itself private
 
 ## Your own instance
@@ -134,8 +166,9 @@ Each person deploys their own web app writing to their own Sheet. A team could s
 
 ```bash
 npm ci
-npm test      # Jest: helpers, the token check in Code.gs, and the bookmarklet build
-npm run build # prints the bookmarklet
+npm test                  # Jest: helpers, the extension, the token check in Code.gs, and the bookmarklet build
+npm run package:extension # writes dist/image-attribution-logger-<version>.zip
+npm run build             # prints the bookmarklet
 ```
 
 The author's own extras (a downloads watcher that files images into project folders, a post-title server, and a ledger mirror) are documented in [docs/personal-pipeline.md](docs/personal-pipeline.md). None of them are needed to use the logger.

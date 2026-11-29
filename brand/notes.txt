@@ -11,14 +11,17 @@ master/     the three sources everything else is made from
               image-attribution-logger-icon(.svg, -dark.svg)                 flat plinth tile, 128 grid
               image-attribution-logger-wordmark(.svg, -dark.svg)             icon + name + AN OAT TOOL
 exports/    one file per platform use (see resolution-matrix.md); exports/svg/ holds the vector
-            source of each, so image-attribution-logger-export.sh can rebuild the PNG/ICO files on its own
-motion/     short loops of the hero, each a still (.png) and a seamless loop (.mp4)
-icon/ wordmark/ banner/ icon-hero/
-            the earlier kit, unchanged; paths already in use keep working
+            source of each, so image-attribution-logger-export.sh can rebuild the PNGs on its own
+banner/     the README banner (light and dark) and the social cards, with their vector sources
+The motion loops (motion/) stay in the OAT brand kit; they are too large to keep here.
 
 PLATFORMS
 ---------
-A bookmarklet plus Apps Script: bookmarklets carry no icon, so only the GitHub and link-preview cards.
+A Chrome extension on the Chrome Web Store, plus the bookmarklet and Apps Script:
+the four extension icons (the same files as extension/icons/), the store icon
+(96 px art in 128), the small promo tile and the marquee, and the GitHub and
+link-preview cards. Store screenshots (1280×800) are taken from the real
+extension in Chrome, so they are not made here.
 
 MOTION
 ------
@@ -61,3 +64,6 @@ NEON
 Since 2026-11-29 the PNGs in this folder are the neon versions, copied from
 the neon/ folder of the OAT brand kit (same paths). The original, non-neon
 versions are still kept in the OAT brand kit, with the neon palette and coverage notes.
+The store tiles and the store icon (exports/cws-*, exports/svg/icon-cws128.svg)
+were added the same day for the extension. They are drawn flat from the master
+icon and wordmark, in the layout of the other OAT store tiles, not from the neon set.
