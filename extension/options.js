@@ -18,6 +18,8 @@ $('save').addEventListener('click', function () {
   Object.keys(FIELDS).forEach(function (k) {
     s[k] = typeof FIELDS[k] === 'boolean' ? $(k).checked : $(k).value.trim();
   });
+  s.token = IAL.cleanToken(s.token);
+  $('token').value = s.token;
   if (!IAL.isWebAppUrl(s.webAppUrl)) return say('That isn’t an Apps Script /exec URL.', true);
   if (!s.token) return say('Add your secret token.', true);
   var ask = s.useTitleServer

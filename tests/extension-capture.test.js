@@ -1,0 +1,103 @@
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { JSDOM } = require('jsdom');
+const IAL = require('../extension/capture.js');
+
+const bgSrc = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+
+// scrapePage runs inside the page, so run it inside a jsdom page.
+function scrapeIn(html, pageUrl, clickedSrc) {
+  const start = bgSrc.indexOf('function scrapePage(');
+  const fn = bgSrc.slice(start, bgSrc.indexOf('\n}\n', start) + 2);
+  const dom = new JSDOM(html, { url: pageUrl, runScripts: 'outside-only' });
+  return dom.window.eval('(' + fn + ')')(clickedSrc);
+}
+
+const IMG = 'https://images.unsplash.com/photo-1?w=800';
+const GRID = `<html><head><title>500+ Hot Bikini Pictures | Download Free Images on Unsplash</title></head><body>
+  <figure><a href="/@first">First Person</a><a href="/photos/one-AAA"><img src="https://images.unsplash.com/photo-0?w=800" alt="a beach"></a></figure>
+  <figure><div><a href="/@garin"><img src="https://images.unsplash.com/profile-1" alt=""></a><a href="/@garin">Garin Chadwick</a></div>
+    <a href="/photos/a-woman-by-a-pool-BBB"><img src="${IMG}" alt="a woman in a garment by a pool"></a></figure>
+  <figure><a href="/photos/no-credit-CCC"><img src="https://images.unsplash.com/photo-2?w=800" alt="rocks"></a></figure>
+</body></html>`;
+
+describe('right-clicking an image on a search grid', () => {
+  test('names, sources and credits the clicked photo, not the page', () => {
+    const page = scrapeIn(GRID, 'https://unsplash.com/s/photos/bikini', IMG);
+    expect(page.url).toBe('https://unsplash.com/photos/a-woman-by-a-pool-BBB');
+    expect(IAL.toCamelCase(page.title)).toBe('aWomanInAGarmentByAPool');
+    expect(page.photographer).toBe('Garin Chadwick');
+    expect(page.imageSrc).toBe(IMG);
+  });
+
+  test('a card with no credit gives no name, not the first credit on the page', () => {
+    const page = scrapeIn(GRID, 'https://unsplash.com/s/photos/bikini', 'https://images.unsplash.com/photo-2?w=800');
+    expect(page.url).toBe('https://unsplash.com/photos/no-credit-CCC');
+    expect(page.photographer).toBe('');
+  });
+
+  test('on a single photo page the page itself still describes the photo', () => {
+    const html = `<html><head><title>A woman by a pool - Free Photo on Unsplash</title>
+      <meta property="og:title" content="Photo by Garin Chadwick on Unsplash"></head>
+      <body><img src="${IMG}" alt="a woman"></body></html>`;
+    const page = scrapeIn(html, 'https://unsplash.com/photos/a-woman-by-a-pool-BBB', IMG);
+    expect(page.url).toBe('https://unsplash.com/photos/a-woman-by-a-pool-BBB');
+    expect(page.title).toBe('A woman by a pool - Free Photo on Unsplash');
+    expect(page.photographer).toBe('Garin Chadwick');
+  });
+});
+
+describe('token', () => {
+  test('a pasted .credentials line or quotes still send the bare token', () => {
+    ['abc123', ' abc123 \n', 'SECRET_TOKEN=abc123', 'secret_token = "abc123"', "'abc123'"]
+      .forEach(t => expect(IAL.cleanToken(t)).toBe('abc123'));
+    const url = IAL.buildRequestUrl('https://script.google.com/macros/s/X/exec', 'SECRET_TOKEN=abc123',
+      { name: 'n', url: 'u', photographer: 'p', license: 'l', postTitle: '', imageSrc: '' });
+    expect(new URL(url).searchParams.get('token')).toBe('abc123');
+  });
+});
+
+describe('capture', () => {
+  // Runs background.js's capture() with stubbed chrome.* and fetch.
+  function run(reply) {
+    const downloads = [];
+    let notified;
+    const sandbox = {
+      URLSearchParams, btoa, unescape, encodeURIComponent, Promise, console,
+      fetch: () => Promise.resolve({ status: 200, text: () => Promise.resolve(reply) }),
+      chrome: {
+        runtime: { onInstalled: { addListener() {} }, openOptionsPage() {} },
+        contextMenus: { onClicked: { addListener() {} }, create() {} },
+        action: { onClicked: { addListener() {} }, setBadgeBackgroundColor() {}, setBadgeText() {},
+          setTitle: o => { notified = o.title; } },
+        storage: { local: { get: () => Promise.resolve({
+          webAppUrl: 'https://script.google.com/macros/s/X/exec', token: 't',
+          downloadImage: true, saveMeta: true, useTitleServer: false }) } },
+        scripting: { executeScript: o => Promise.resolve(o.func === sandbox.scrapePage
+          ? [{ result: { title: 'Blue wave', url: 'https://unsplash.com/photos/x', photographer: 'Ann', imageSrc: IMG } }]
+          : []) },
+        downloads: { download: o => { downloads.push(o.filename); return Promise.resolve(1); } },
+      },
+    };
+    sandbox.self = sandbox;
+    sandbox.importScripts = f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'extension', f), 'utf8'), sandbox);
+    vm.createContext(sandbox);
+    vm.runInContext(bgSrc, sandbox);
+    sandbox.capture({ id: 1, title: 'Blue wave', url: 'https://unsplash.com/photos/x' }, IMG);
+    return new Promise(r => setTimeout(r, 20)).then(() => ({ downloads, notified }));
+  }
+
+  test('a logged row downloads the image and its .meta.json', () =>
+    run('Success').then(({ downloads, notified }) => {
+      expect(downloads.sort()).toEqual(['blueWave.jpg', 'blueWave.meta.json']);
+      expect(notified).toMatch(/^✓ Logged/);
+    }));
+
+  test('a rejected token downloads nothing', () =>
+    run('Unauthorized').then(({ downloads, notified }) => {
+      expect(downloads).toEqual([]);
+      expect(notified).toMatch(/rejected the token/);
+      expect(notified).toMatch(/Nothing downloaded/);
+    }));
+});

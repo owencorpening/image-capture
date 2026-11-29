@@ -60,6 +60,12 @@
     };
   }
 
+  // The token as Apps Script stores it. Takes a pasted .credentials line
+  // ("SECRET_TOKEN=abc") or a quoted value as well as the bare token.
+  function cleanToken(token) {
+    return String(token || '').trim().replace(/^SECRET_TOKEN\s*=\s*/i, '').replace(/^(['"])(.*)\1$/, '$2').trim();
+  }
+
   function buildRequestUrl(webAppUrl, token, capture) {
     var params = new URLSearchParams({
       name: capture.name,
@@ -68,7 +74,7 @@
       license: capture.license,
       postTitle: capture.postTitle,
       imageSrc: capture.imageSrc,
-      token: token
+      token: cleanToken(token)
     });
     return webAppUrl.trim() + '?' + params.toString();
   }
@@ -98,6 +104,7 @@
     detectLicense: detectLicense,
     getExt: getExt,
     isWebAppUrl: isWebAppUrl,
+    cleanToken: cleanToken,
     buildCapture: buildCapture,
     buildRequestUrl: buildRequestUrl,
     parseResult: parseResult,
