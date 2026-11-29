@@ -1,4 +1,13 @@
-# Image Attribution Logger 1.0.0
+# Image Attribution Logger 1.0.1
+
+Fixes from the first real-world tests.
+
+- Photographer: Unsplash photo pages now give the photographer's name instead of UNKNOWN
+- Search grids: right-clicking a photo on a search or collection grid logs that photo (its own name, link and credit), not the search page. When the grid shows no credit on the card, the credit comes from the photo's own page
+- Token: pasting a whole `SECRET_TOKEN=…` line, or the token in quotes, now saves just the token
+- A log your web app rejects no longer downloads the image or its `.meta.json`
+
+## 1.0.0
 
 First release of the Chrome extension.
 
