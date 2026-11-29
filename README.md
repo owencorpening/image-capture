@@ -32,20 +32,20 @@ As a longtime web developer, I had no idea you could create free HTTP endpoints 
 ```text
 [Browser Bookmarklet]
        ↓ (click on image page)
-[Captures og:image URL + page metadata]
+[Captures the best image URL + page metadata]
        ↓ (GET request)
 [Google Apps Script endpoint — free, hosted by Google]
        ↓ (API lookup for photographer)
 [Google Sheet — attribution row logged]
        ↓ (forwarded to D1 ledger — POST /captures/image)
 [Cloudflare D1 ledger — source of truth for the OAT image panel]
-       ↓ (meanwhile: blob download)
-[~/Downloads/camelCaseName.ext]
+       ↓ (then: blob downloads)
+[~/Downloads/camelCaseName.ext + camelCaseName.meta.json]
        ↓ (watch-images.py detects new file)
 [~/dev/oat-assets/[section]/[imageStem]/]
 ```
 
-**Part 1 — Bookmarklet (capture):** logs metadata to Google Sheet, forwards the capture to the D1 ledger, and downloads the image to `~/Downloads/` with a camelCase filename.
+**Part 1 — Bookmarklet (capture):** logs metadata to Google Sheet, forwards the capture to the D1 ledger, and downloads the image to `~/Downloads/` with a camelCase filename, plus a `.meta.json` provenance sidecar.
 
 **Part 2 — Watch script (route):** background daemon picks up the download and moves it to the correct section folder automatically.
 
@@ -144,7 +144,7 @@ SECTION=water-series/part-09
 | `SECTION=water-series` | `~/dev/oat-assets/water-series/[imageStem]/` |
 | `SECTION=cng-series/part-06` | `~/dev/oat-assets/cng-series/part-06/[imageStem]/` |
 
-Each image gets its own folder named after the file stem, alongside provenance sidecar files (`url.txt`, `license.txt`, `photographer.txt`) when capture metadata is available.
+Each image gets its own folder named after the file stem, alongside provenance sidecar files (`url.txt`, `license.txt`, `photographer.txt`) built from the `camelCaseName.meta.json` the bookmarklet downloads with each image. The watcher deletes the `.meta.json` once it has written them.
 
 Files that do **not** match camelCase (e.g. `Screenshot 2026-04-17.png`, `unsplash-abc123.jpg`) are silently ignored.
 
@@ -286,9 +286,11 @@ That's it. The bookmark is now a tiny program that runs when you click it.
 
 1. Navigate to an image page (Unsplash, Pexels, or Pixabay)
 2. Click your "📸 Log Image" bookmark
-3. The bookmarklet logs the row to your Google Sheet **and** downloads the image automatically
-4. You'll see a success alert confirming both actions
-5. The file lands in your default Downloads folder as `camelCaseName.ext`
+3. The bookmarklet sends the row to your Google Sheet **and** downloads the image automatically
+4. An alert shows the name, photographer and source, and whether the image downloaded
+5. The files land in your default Downloads folder as `camelCaseName.ext` and `camelCaseName.meta.json`
+
+If the image host blocks cross-origin fetches (CORS), the alert says so and gives the filename to save it under by hand. Chrome may ask once to allow the page to download multiple files; allow it.
 
 ## ⚠️ Security Reminders
 
@@ -299,12 +301,12 @@ That's it. The bookmark is now a tiny program that runs when you click it.
 
 ## How It Works
 
-1. **Bookmarklet** scrapes the page title, URL, photographer, and `og:image` URL from the page DOM
+1. **Bookmarklet** scrapes the page title, URL, photographer, and the best image URL from the page DOM (an Unsplash/Pexels CDN `<img>` first, then `og:image`, then the largest direct-URL `<img>`)
 2. **GET request** sends the metadata (with your secret token) to your Web App URL
 3. **Apps Script** verifies the token, fetches additional photographer data from APIs if available, formats the attribution string, and appends a row to your Google Sheet
 4. **Ledger forward** — Apps Script also POSTs the capture to the D1 ledger Worker (best-effort; a ledger outage never blocks sheet logging)
-5. **Image download** — after the sheet request fires, the bookmarklet fetches the `og:image` as a blob and triggers a browser download named `camelCaseName.ext` (extension detected from the image URL; defaults to `.jpg`)
-6. **Success alert** confirms both: sheet row logged ✓ and image downloaded ✓
+5. **Downloads** — after the sheet request fires, the bookmarklet saves `camelCaseName.meta.json` (name, source URL, photographer, license, image URL), then fetches that image as a blob and saves it as `camelCaseName.ext` (extension from the image URL or its `fm=` parameter; defaults to `.jpg`)
+6. **Alert** reports the result. The sheet request is sent `no-cors`, so the bookmarklet can't see Apps Script's reply: "Sheet row sent" means the request went out, not that the token was accepted. Check the Sheet if in doubt.
 7. **Hourly**, the `syncFromLedger` trigger mirrors ledger state (status, placements) back into the Sheet's H–K columns
 
 ---
