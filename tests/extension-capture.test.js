@@ -7,11 +7,19 @@ const IAL = require('../extension/capture.js');
 const bgSrc = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
 
 // scrapePage runs inside the page, so run it inside a jsdom page.
-function scrapeIn(html, pageUrl, clickedSrc) {
+// pages maps a URL to the HTML that fetch() returns for it; anything else fails.
+function scrapeIn(html, pageUrl, clickedSrc, pages) {
   const start = bgSrc.indexOf('function scrapePage(');
   const fn = bgSrc.slice(start, bgSrc.indexOf('\n}\n', start) + 2);
   const dom = new JSDOM(html, { url: pageUrl, runScripts: 'outside-only' });
-  return dom.window.eval('(' + fn + ')')(clickedSrc);
+  const fetched = [];
+  dom.window.fetch = (url) => {
+    fetched.push(String(url));
+    const body = pages && pages[String(url)];
+    return body === undefined ? Promise.reject(new Error('offline'))
+      : Promise.resolve({ ok: true, text: () => Promise.resolve(body) });
+  };
+  return dom.window.eval('(' + fn + ')')(clickedSrc).then((page) => Object.assign({ fetched }, page));
 }
 
 const IMG = 'https://images.unsplash.com/photo-1?w=800';
@@ -23,28 +31,47 @@ const GRID = `<html><head><title>500+ Hot Bikini Pictures | Download Free Images
 </body></html>`;
 
 describe('right-clicking an image on a search grid', () => {
-  test('names, sources and credits the clicked photo, not the page', () => {
-    const page = scrapeIn(GRID, 'https://unsplash.com/s/photos/bikini', IMG);
+  test('names, sources and credits the clicked photo, not the page', async () => {
+    const page = await scrapeIn(GRID, 'https://unsplash.com/s/photos/bikini', IMG);
     expect(page.url).toBe('https://unsplash.com/photos/a-woman-by-a-pool-BBB');
     expect(IAL.toCamelCase(page.title)).toBe('aWomanInAGarmentByAPool');
     expect(page.photographer).toBe('Garin Chadwick');
     expect(page.imageSrc).toBe(IMG);
+    expect(page.fetched).toEqual([]);
   });
 
-  test('a card with no credit gives no name, not the first credit on the page', () => {
-    const page = scrapeIn(GRID, 'https://unsplash.com/s/photos/bikini', 'https://images.unsplash.com/photo-2?w=800');
+  test('a card with no credit takes it from the photo\'s own page', async () => {
+    const photoPage = '<html><head><meta property="og:title" content="Photo by Anna Tarazevich on Unsplash"></head>' +
+      '<body><a href="/@someone-else">Someone Else</a></body></html>';
+    const page = await scrapeIn(GRID, 'https://unsplash.com/s/photos/bikini', 'https://images.unsplash.com/photo-2?w=800',
+      { 'https://unsplash.com/photos/no-credit-CCC': photoPage });
     expect(page.url).toBe('https://unsplash.com/photos/no-credit-CCC');
+    expect(page.photographer).toBe('Anna Tarazevich');
+  });
+
+  test('if the photo page can\'t be read, the credit stays empty, not the first one on the page', async () => {
+    const page = await scrapeIn(GRID, 'https://unsplash.com/s/photos/bikini', 'https://images.unsplash.com/photo-2?w=800');
+    expect(page.fetched).toEqual(['https://unsplash.com/photos/no-credit-CCC']);
     expect(page.photographer).toBe('');
   });
 
-  test('on a single photo page the page itself still describes the photo', () => {
+  test('a photo link on another site is never fetched', async () => {
+    const html = `<html><body><figure><a href="https://elsewhere.example/photos/x-1"><img src="${IMG}" alt="x"></a></figure></body></html>`;
+    const page = await scrapeIn(html, 'https://unsplash.com/s/photos/x', IMG);
+    expect(page.url).toBe('https://elsewhere.example/photos/x-1');
+    expect(page.fetched).toEqual([]);
+    expect(page.photographer).toBe('');
+  });
+
+  test('on a single photo page the page itself still describes the photo', async () => {
     const html = `<html><head><title>A woman by a pool - Free Photo on Unsplash</title>
       <meta property="og:title" content="Photo by Garin Chadwick on Unsplash"></head>
       <body><img src="${IMG}" alt="a woman"></body></html>`;
-    const page = scrapeIn(html, 'https://unsplash.com/photos/a-woman-by-a-pool-BBB', IMG);
+    const page = await scrapeIn(html, 'https://unsplash.com/photos/a-woman-by-a-pool-BBB', IMG);
     expect(page.url).toBe('https://unsplash.com/photos/a-woman-by-a-pool-BBB');
     expect(page.title).toBe('A woman by a pool - Free Photo on Unsplash');
     expect(page.photographer).toBe('Garin Chadwick');
+    expect(page.fetched).toEqual([]);
   });
 });
 
