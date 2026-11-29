@@ -92,3 +92,17 @@ describe('extension package', () => {
     expect(typeof sandbox.IAL.buildCapture).toBe('function');
   });
 });
+
+describe('release packaging', () => {
+  const { execFileSync } = require('child_process');
+  const script = path.join(__dirname, '..', 'scripts', 'package-extension.sh');
+
+  test('refuses a tag that does not match the manifest version', () => {
+    expect(() => execFileSync('sh', [script, 'v0.0.0-nope'], { stdio: 'pipe' })).toThrow();
+  });
+
+  test('release notes name the manifest version', () => {
+    const version = JSON.parse(fs.readFileSync(ext('manifest.json'), 'utf8')).version;
+    expect(fs.readFileSync(path.join(__dirname, '..', 'RELEASE_NOTES.md'), 'utf8')).toContain(version);
+  });
+});
