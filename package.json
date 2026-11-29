@@ -5,7 +5,8 @@
   "main": "bookmarklet.js",
   "scripts": {
     "test": "jest",
-    "deploy": "bash deploy.sh"
+    "deploy": "bash deploy.sh",
+    "package": "bash scripts/package-extension.sh"
   },
   "repository": {
     "type": "git",
