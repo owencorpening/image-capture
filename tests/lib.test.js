@@ -213,3 +213,29 @@ describe('isAuthorized', () => {
     expect(isAuthorized(undefined, 'mytoken')).toBe(false);
   });
 });
+
+// --- bookmarklet ↔ lib.js parity ---
+// The bookmarklet can't import lib.js, so its copies of toCamelCase and the
+// license table must match the reference ones here.
+describe('bookmarklet matches lib.js', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'bookmarklet.js'), 'utf8');
+  const lib = require('../lib');
+
+  test('toCamelCase gives the same names', () => {
+    const fnSrc = src.slice(src.indexOf('function toCamelCase'), src.indexOf('// Returns the best direct CDN image URL'));
+    const bmCamel = new Function(fnSrc + '; return toCamelCase;')();
+    ['Blue Ocean Wave | Unsplash', 'Free Stock Photo of Water · Pexels', 'a'].forEach(t =>
+      expect(bmCamel(t)).toBe(lib.toCamelCase(t)));
+  });
+
+  test('license table is the same', () => {
+    const block = src.slice(src.indexOf('var LICENSES'), src.indexOf('var imageLicense'));
+    const bmLicenses = new Function(block + '; return LICENSES;')();
+    expect(bmLicenses).toEqual({ ...lib.LICENSES });
+  });
+
+  test('isAuthorized fails closed when no secret is set', () => {
+    expect(lib.isAuthorized('', '')).toBe(false);
+    expect(lib.isAuthorized(undefined, null)).toBe(false);
+  });
+});

@@ -49,3 +49,16 @@ test('fails closed when SECRET_TOKEN is unset', () => {
     expect(appended).toHaveLength(0);
   }
 });
+
+test('a valid capture appends a row with the API photographer and credit line', () => {
+  const { sandbox, appended } = load('real-secret');
+  sandbox.UrlFetchApp.fetch = () => ({ getContentText: () => '{"user":{"name":"Jane Smith"}}', getResponseCode: () => 200 });
+  const out = sandbox.doGet({ parameter: {
+    token: 'real-secret', name: 'blueOceanWave', url: 'https://unsplash.com/photos/abc123',
+    license: 'Unsplash License', postTitle: '', imageSrc: '',
+  } });
+  expect(out.text).toBe('Success');
+  expect(appended).toHaveLength(1);
+  expect(appended[0][3]).toBe('Jane Smith');
+  expect(appended[0][6]).toBe('Image: Blue Ocean Wave, by Jane Smith, Source: unsplash.com. License: Unsplash License.');
+});

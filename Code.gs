@@ -19,6 +19,42 @@ function toTitleCase(camel) {
     .replace(/^./, str => str.toUpperCase());
 }
 
+// --- Pure helpers (no Apps Script services) ---------------------------
+// lib.js loads these straight from this file for the Jest tests, so the
+// tested code is the deployed code. Keep them free of Apps Script globals.
+
+function isAuthorized(token, secret) {
+  // Fails closed: with no SECRET_TOKEN configured, nothing is authorized.
+  return !!secret && token === secret;
+}
+
+function extractUnsplashId(url) {
+  if (!url.includes('unsplash.com/photos/')) return null;
+  const parts = url.split('/');
+  return parts[parts.length - 1].split('?')[0].split('#')[0] || null;
+}
+
+function extractPexelsId(url) {
+  if (!url.includes('pexels.com/photo/')) return null;
+  const pathOnly = url.split('?')[0].split('#')[0]; // strip query + hash first
+  const pathAndQuery = pathOnly.split('.com')[1] || pathOnly.split('.co')[1];
+  if (!pathAndQuery) return null;
+  const segments = pathAndQuery.split('/').filter(s => s.length > 0);
+  const last = segments[segments.length - 1];
+  if (!last) return null;
+  const match = last.match(/(\d+)$/);
+  return match ? match[1] : null;
+}
+
+function buildAttributionString(name, photographer, url, license) {
+  const clean = toTitleCase(name);
+  const domainMatch = url.match(/^(?:https?:\/\/)?(?:[^@\n]+@)?(?:www\.)?([^:\/\n]+)/im);
+  const domain = domainMatch ? domainMatch[1] : url;
+  return `Image: ${clean}, by ${photographer}, Source: ${domain}. License: ${license}.`;
+}
+
+// -----------------------------------------------------------------------
+
 function redactToken(params) {
   var copy = {};
   Object.keys(params || {}).forEach(function (k) {
@@ -33,7 +69,7 @@ function doGet(e) {
 
   // Security: reject requests without the correct token. Fails closed if
   // SECRET_TOKEN isn't set in Script Properties.
-  if (!SECRET_TOKEN || e.parameter.token !== SECRET_TOKEN) {
+  if (!isAuthorized(e.parameter.token, SECRET_TOKEN)) {
     Logger.log('token mismatch — request rejected');
     return ContentService.createTextOutput("Unauthorized");
   }
@@ -79,35 +115,18 @@ function doGet(e) {
 
   // --- API LOOKUP ---
 
-  if (url.includes('unsplash.com/photos/')) {
-    const urlParts = url.split('/');
-    const imageID = urlParts[urlParts.length - 1].split('?')[0].split('#')[0];
-    photographer = fetchUnsplashAuthor(imageID);
-
+  const unsplashId = extractUnsplashId(url);
+  if (unsplashId) {
+    photographer = fetchUnsplashAuthor(unsplashId);
   } else if (url.includes('pexels.com/photo/')) {
-    const pathOnly = url.split('?')[0].split('#')[0];
-    const pathAndQuery = pathOnly.split('.com')[1] || pathOnly.split('.co')[1];
-    const pathSegments = pathAndQuery.split('/').filter(s => s.length > 0);
-    const lastSegment  = pathSegments[pathSegments.length - 1];
-
-    if (lastSegment) {
-      const idMatch = lastSegment.match(/(\d+)$/);
-      if (idMatch && idMatch[1]) {
-        photographer = fetchPexelsAuthor(idMatch[1]);
-      } else {
-        photographer = "PEXELS_ID_SLUG_FAIL";
-      }
-    } else {
-      photographer = "PEXELS_ID_PATH_FAIL";
-    }
+    const pexelsId = extractPexelsId(url);
+    photographer = pexelsId ? fetchPexelsAuthor(pexelsId) : "PEXELS_ID_SLUG_FAIL";
   }
 
   // --- BUILD AND APPEND ROW ---
 
   const cleanName = toTitleCase(name);
-  const urlDomainMatch = url.match(/^(?:https?:\/\/)?(?:[^@\n]+@)?(?:www\.)?([^:\/\n]+)/im);
-  const sourceDomain   = urlDomainMatch ? urlDomainMatch[1] : url;
-  const attributionString = `Image: ${cleanName}, by ${photographer}, Source: ${sourceDomain}. License: ${license}.`;
+  const attributionString = buildAttributionString(name, photographer, url, license);
 
   const rowData = [
     new Date(),          // A: Timestamp
