@@ -1,4 +1,4 @@
-# Image Attribution Logger 0.1.0
+# Image Attribution Logger 1.0.0
 
 First release of the Chrome extension.
 
