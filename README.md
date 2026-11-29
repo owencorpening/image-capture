@@ -40,7 +40,7 @@ camelCaseName.ext + camelCaseName.meta.json
 
 ### 1. Make the Sheet
 
-Create a Google Sheet whose first tab is named `Sheet1`, and add the headers from [Sheet structure](#sheet-structure) in row 1. Copy its ID from the URL: `docs.google.com/spreadsheets/d/[THIS_PART]/edit`.
+Make a new Google Sheet, then **File → Import → Upload** [template/image-attribution-log.xlsx](template/image-attribution-log.xlsx) and choose **Replace spreadsheet**. That gives you the `Sheet1` tab with the column headers from [Sheet structure](#sheet-structure), plus an About tab. (Or make the tab yourself: name it `Sheet1` and put those headers in row 1.) Copy the Sheet's ID from the URL: `docs.google.com/spreadsheets/d/[THIS_PART]/edit`.
 
 ### 2. Create the Apps Script project
 
