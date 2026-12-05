@@ -31,6 +31,6 @@ What it adds over the bookmarklet:
 | `script.google.com`, `script.googleusercontent.com` | Sending the capture to your web app and reading its reply |
 | `localhost:9876` (optional, asked for only if you turn it on) | The optional post-title server |
 
-## Not done yet
+## Releases
 
-- A release workflow for store uploads, and the store listing
+Pushing a tag like `v1.0.1` (matching `manifest.json`) runs the release workflow, which tests, builds the zip and attaches it to a GitHub release. Uploading to the Chrome Web Store is a manual step in the developer dashboard.
