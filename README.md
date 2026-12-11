@@ -5,7 +5,7 @@
 
 # Image Attribution Logger
 
-[![license](https://img.shields.io/github/license/owencorpening/image-capture)](LICENSE) [![release](https://img.shields.io/github/v/release/owencorpening/image-capture)](https://github.com/owencorpening/image-capture/releases/latest)
+[![release](https://img.shields.io/github/v/release/owencorpening/image-capture)](https://github.com/owencorpening/image-capture/releases/latest) [![tests](https://img.shields.io/github/actions/workflow/status/owencorpening/image-capture/test.yml?label=tests)](https://github.com/owencorpening/image-capture/actions/workflows/test.yml) [![license](https://img.shields.io/github/license/owencorpening/image-capture)](LICENSE) [![status](https://img.shields.io/badge/status-stable-green)](https://github.com/owencorpening/image-capture)
 
 **Stop leaving images out of your articles because you forgot where you found them.**
 
