@@ -162,6 +162,13 @@ Columns in order, starting at A, on the tab named `Sheet1`.
 
 Each person deploys their own web app writing to their own Sheet. A team could share one deployment's URL and token and write to one shared Sheet; that should work but hasn't been tested much.
 
+## Alternatives
+
+- For an occasional image, copy the credit line by hand: Unsplash suggests one on each photo, and neither Unsplash nor Pexels requires credit.
+- To save pages and image links to a Sheet in columns you design, Add to Sheets does that with a Google sign-in and no Apps Script setup.
+
+See [docs/competitors.md](docs/competitors.md) for a sourced comparison.
+
 ## Development
 
 ```bash
